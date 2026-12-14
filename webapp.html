@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111827">
+  <title>Hangman</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #10231d;
+      color: #f7f1df;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; background: radial-gradient(ellipse at 50% 0%, #285548 0, #10231d 66%); }
+    .site-nav { width: 100%; background: orange; border-bottom: 1px solid #c77a19; font-family: Arial, sans-serif; }
+    .site-nav-inner { width: min(100% - 32px, 1140px); min-height: 64px; margin: 0 auto; display: flex; justify-content: flex-end; align-items: stretch; }
+    .site-nav a { display: flex; align-items: center; padding: 0 18px; color: #212529; text-decoration: none; font-size: .75rem; font-weight: 800; letter-spacing: .0625em; text-transform: uppercase; }
+    .site-nav a:hover, .site-nav a:focus-visible { color: #5b3200; background: rgba(255, 255, 255, .2); }
+    .site-nav a:focus-visible { outline: 3px solid #212529; outline-offset: -4px; }
+    .page { width: min(100% - 32px, 900px); margin: 0 auto; padding: 30px 0 48px; }
+    header { text-align: center; margin: 10px 0 28px; }
+    .eyebrow { color: #f2bd59; text-transform: uppercase; letter-spacing: .18em; font-size: .74rem; font-weight: 800; }
+    h1 { font-size: clamp(2.3rem, 8vw, 4rem); letter-spacing: -.06em; margin: 8px 0; line-height: 1; }
+    header p { color: #aab5c8; margin: 12px 0 0; }
+    .game { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr); gap: 22px; }
+    .card { border: 1px solid #557565; border-radius: 22px; background: #183b33ed; box-shadow: 0 18px 55px #0004; padding: 22px; }
+    .drawing-card { display: flex; flex-direction: column; align-items: center; }
+    .drawing { width: min(100%, 300px); height: auto; overflow: visible; }
+    .gallows { fill: none; stroke: #d5bd83; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+    .person { fill: none; stroke: #f08a52; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+    .person-part { opacity: 0; transition: opacity .2s ease; }
+    .person-part.visible { opacity: 1; }
+    .mistakes { width: 100%; margin-top: 8px; color: #cad5c7; }
+    .mistakes strong { color: #ffc078; }
+    .word { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; column-gap: clamp(22px, 6vw, 36px); row-gap: 14px; min-height: 82px; margin: 10px 0 20px; }
+    .word-group { display: inline-flex; flex-wrap: nowrap; gap: clamp(4px, 1.4vw, 9px); white-space: nowrap; }
+    .letter-slot { min-width: clamp(18px, 6vw, 25px); height: 42px; border-bottom: 3px solid #e6b84c; text-align: center; font-size: clamp(1.2rem, 5vw, 1.7rem); font-weight: 800; text-transform: uppercase; }
+    .letter-slot.space { min-width: 18px; border-bottom-color: transparent; }
+    .letter-slot.punctuation { min-width: 20px; border-bottom-color: transparent; }
+    .status { min-height: 52px; padding: 14px 16px; border-radius: 14px; background: #10231dcc; color: #e3e9d9; text-align: center; }
+    .status[data-state="win"] { color: #a9e0a3; }
+    .status[data-state="loss"] { color: #ffad8a; }
+    .section-label { margin: 22px 0 10px; color: #d5bd83; font-size: .8rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .controls { display: flex; gap: 10px; }
+    input, button { font: inherit; }
+    input { min-width: 0; padding: 12px 14px; color: #f7f1df; border: 1px solid #668575; border-radius: 12px; background: #10231d; }
+    input:focus-visible, button:focus-visible { outline: 3px solid #f2bd59; outline-offset: 3px; }
+    #letter-input { width: 72px; text-align: center; text-transform: uppercase; font-size: 1.25rem; }
+    #phrase-input { flex: 1; }
+    button { padding: 12px 16px; color: #17251b; border: 0; border-radius: 12px; background: #e6b84c; font-weight: 800; cursor: pointer; }
+    button:hover:not(:disabled) { background: #f2ca70; }
+    button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
+    .guess-box { margin-top: 18px; padding-top: 18px; border-top: 1px solid #557565; }
+    .guess-box[hidden] { display: none; }
+    .hint { margin: 10px 0 0; color: #aab9a8; font-size: .85rem; }
+    .play-again { display: block; margin: 20px auto 0; }
+    .play-again[hidden] { display: none; }
+    @media (max-width: 640px) {
+      .site-nav-inner { width: 100%; min-height: 56px; justify-content: center; }
+      .site-nav a { padding: 0 12px; font-size: .7rem; }
+      .game { grid-template-columns: 1fr; }
+      .drawing { width: 220px; }
+      .card { padding: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <nav class="site-nav" aria-label="Main navigation">
+    <div class="site-nav-inner">
+      <a href="index.html">Home</a>
+      <a href="fromscratch.html">Survivor</a>
+      <a href="webapp.html" aria-current="page">Web App</a>
+    </div>
+  </nav>
+  <main class="page">
+    <header>
+      <div class="eyebrow">Word and phrase guessing game</div>
+      <h1>Hangman</h1>
+      <p>Guess the hidden answer one letter at a time. You can miss six times.</p>
+    </header>
+
+    <div class="game">
+      <section class="card drawing-card" aria-label="Hangman drawing and incorrect guesses">
+        <svg class="drawing" viewBox="0 0 240 250" role="img" aria-labelledby="drawing-title drawing-desc">
+          <title id="drawing-title">Hangman drawing</title>
+          <desc id="drawing-desc">The gallows and a stick figure that appears as incorrect guesses are made.</desc>
+          <g class="gallows">
+            <path d="M25 230 H205 M65 230 V25 H160 V50" />
+          </g>
+          <g class="person">
+            <circle class="person-part" data-part="1" cx="160" cy="72" r="22" />
+            <path class="person-part" data-part="2" d="M160 94 V158" />
+            <path class="person-part" data-part="3" d="M160 112 L125 140" />
+            <path class="person-part" data-part="4" d="M160 112 L195 140" />
+            <path class="person-part" data-part="5" d="M160 158 L130 202" />
+            <path class="person-part" data-part="6" d="M160 158 L190 202" />
+          </g>
+        </svg>
+        <div class="mistakes">Incorrect letters: <strong id="wrong-letters">None</strong></div>
+        <div class="mistakes">Misses: <strong id="miss-count">0</strong> / 6</div>
+      </section>
+
+      <section class="card" aria-label="Guess the hidden word or phrase">
+        <div id="word" class="word" aria-label="Hidden word or phrase" aria-live="polite"></div>
+        <div id="status" class="status" role="status" aria-live="polite">Choose a letter to begin.</div>
+
+        <form id="letter-form">
+          <div class="section-label">Guess a letter</div>
+          <div class="controls">
+            <input id="letter-input" name="letter" type="text" maxlength="1" pattern="[a-zA-Z]" autocomplete="off" required aria-label="Enter one letter">
+            <button type="submit">Guess letter</button>
+          </div>
+        </form>
+
+        <form id="phrase-form" class="guess-box" hidden>
+          <label class="section-label" for="phrase-input">You found three letters! Guess the whole word or phrase</label>
+          <div class="controls">
+            <input id="phrase-input" name="phrase" type="text" autocomplete="off" placeholder="Type your full guess" required>
+            <button type="submit">Guess phrase</button>
+          </div>
+          <p class="hint">Your guess is not case-sensitive. A wrong phrase guess counts as one miss.</p>
+        </form>
+
+        <button id="play-again" class="play-again" type="button" hidden>Play again</button>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const answers = [
+        'SURVIVOR',
+        'TRIBAL COUNCIL',
+        'HIDDEN IMMUNITY IDOL',
+        'FINAL TRIBAL COUNCIL',
+        'OUTWIT OUTPLAY OUTLAST',
+        'FIRE MAKING CHALLENGE',
+        'ISLAND OF THE IDOLS',
+        'IMMUNITY NECKLACE'
+      ];
+      const wordEl = document.getElementById('word');
+      const statusEl = document.getElementById('status');
+      const wrongLettersEl = document.getElementById('wrong-letters');
+      const missCountEl = document.getElementById('miss-count');
+      const letterForm = document.getElementById('letter-form');
+      const letterInput = document.getElementById('letter-input');
+      const phraseForm = document.getElementById('phrase-form');
+      const phraseInput = document.getElementById('phrase-input');
+      const playAgainButton = document.getElementById('play-again');
+      const parts = [...document.querySelectorAll('.person-part')];
+      let answer = '';
+      let correctLetters = new Set();
+      let wrongLetters = new Set();
+      let finished = false;
+
+      function renderWord() {
+        wordEl.replaceChildren();
+        for (const word of answer.split(' ')) {
+          const group = document.createElement('span');
+          group.className = 'word-group';
+          for (const character of word) {
+            const slot = document.createElement('span');
+            slot.className = 'letter-slot';
+            if (!/[A-Z]/.test(character)) {
+              slot.classList.add('punctuation');
+              slot.textContent = character;
+            } else {
+              slot.textContent = correctLetters.has(character) || finished ? character : '';
+              slot.setAttribute('aria-hidden', 'true');
+            }
+            group.append(slot);
+          }
+          wordEl.append(group);
+        }
+        wordEl.setAttribute('aria-label', finished ? `Answer: ${answer}` : 'Hidden word or phrase');
+      }
+
+      function updateDisplay() {
+        renderWord();
+        wrongLettersEl.textContent = wrongLetters.size ? [...wrongLetters].join(', ') : 'None';
+        missCountEl.textContent = wrongLetters.size;
+        parts.forEach((part, index) => part.classList.toggle('visible', index < wrongLetters.size));
+        phraseForm.hidden = correctLetters.size < 3 || finished;
+      }
+
+      function endGame(won, message) {
+        finished = true;
+        letterInput.disabled = true;
+        letterForm.querySelector('button').disabled = true;
+        phraseInput.disabled = true;
+        phraseForm.querySelector('button').disabled = true;
+        statusEl.dataset.state = won ? 'win' : 'loss';
+        statusEl.textContent = message;
+        playAgainButton.hidden = false;
+        updateDisplay();
+        playAgainButton.focus();
+      }
+
+      function checkWin() {
+        const neededLetters = new Set(answer.match(/[A-Z]/g) || []);
+        return [...neededLetters].every(letter => correctLetters.has(letter));
+      }
+
+      function miss(message) {
+        wrongLetters.add(message);
+        updateDisplay();
+        if (wrongLetters.size >= 6) {
+          endGame(false, `You ran out of misses. The answer was “${answer}”.`);
+        } else {
+          statusEl.dataset.state = '';
+          statusEl.textContent = message.length === 1
+            ? `No ${message} in the answer. Try another letter.`
+            : `That phrase was not correct. Try another letter or phrase.`;
+          letterInput.focus();
+        }
+      }
+
+      letterForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (finished) return;
+        const letter = letterInput.value.trim().toUpperCase();
+        letterInput.value = '';
+        if (!/^[A-Z]$/.test(letter)) {
+          statusEl.textContent = 'Please enter one letter from A to Z.';
+          letterInput.focus();
+          return;
+        }
+        if (correctLetters.has(letter) || wrongLetters.has(letter)) {
+          statusEl.textContent = `You already guessed ${letter}. Try a different letter.`;
+          letterInput.focus();
+          return;
+        }
+        if (answer.includes(letter)) {
+          correctLetters.add(letter);
+          updateDisplay();
+          if (checkWin()) {
+            endGame(true, 'You guessed every letter. You win!');
+          } else {
+            statusEl.dataset.state = '';
+            statusEl.textContent = `Good guess! ${letter} is in the answer.`;
+            letterInput.focus();
+          }
+        } else {
+          miss(letter);
+        }
+      });
+
+      phraseForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (finished) return;
+        const guess = phraseInput.value.trim().replace(/\s+/g, ' ').toUpperCase();
+        phraseInput.value = '';
+        if (!guess) return;
+        if (guess === answer) {
+          endGame(true, 'That is the answer. You win!');
+        } else {
+          miss(guess);
+        }
+      });
+
+      function startGame() {
+        const choices = answers.filter(item => item !== answer);
+        answer = choices[Math.floor(Math.random() * choices.length)];
+        correctLetters = new Set();
+        wrongLetters = new Set();
+        finished = false;
+        letterInput.disabled = false;
+        letterForm.querySelector('button').disabled = false;
+        phraseInput.disabled = false;
+        phraseForm.querySelector('button').disabled = false;
+        phraseInput.value = '';
+        statusEl.dataset.state = '';
+        statusEl.textContent = 'Choose a letter to begin.';
+        playAgainButton.hidden = true;
+        updateDisplay();
+        letterInput.focus();
+      }
+
+      playAgainButton.addEventListener('click', startGame);
+      startGame();
+    })();
+  </script>
+</body>
+</html>

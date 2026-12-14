@@ -1,0 +1,49 @@
+body{
+    background-color: teal;
+    padding-top: 5.5rem;
+}
+
+#mainNav {
+    background-color: orange;
+}
+
+#mainNav .nav-link,
+#mainNav .navbar-toggler {
+    color: #212529;
+}
+
+.content-block {
+    width: min(100% - 2rem, 1000px);
+    margin: 2rem auto;
+    padding: 1.5rem;
+    background-color: rgba(0, 0, 0, 0.12);
+    border-radius: 0.5rem;
+}
+
+.content-block > img {
+    display: block;
+    width: auto;
+    max-width: min(100%, 600px);
+    height: auto;
+    margin: 1rem auto;
+}
+
+h1{
+    color: white; 
+    font-family:cursive;
+}
+
+h2{
+    color: orange;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+}
+
+p{color: antiquewhite;}
+
+li{color: antiquewhite;}
+
+.tableauPlaceholder {
+    width: 100%;
+    max-width: 1000px;
+    margin: 2rem auto;
+}
